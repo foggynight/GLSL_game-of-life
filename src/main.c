@@ -7,18 +7,41 @@
 #define ALIVE (Color){ 255, 255, 255, 255 }
 #define DEAD  (Color){   0,   0,   0, 255 }
 
+const int target_fps = 10;
+const double update_delay = 1.0 / target_fps;
+
 const int screen_w = 1280;
 const int screen_h = 720;
 
 const float world_w = 160;
 const float world_h = 90;
 
-const int target_fps = 10;
-const double update_delay = 1.0 / target_fps;
+const char char_alive = '#';
+const char char_dead  = '.';
 
 void error(const char *msg) {
     fprintf(stderr, "error: %s\n", msg);
     exit(1);
+}
+
+// Must be called inside "BeginTextureMode" and "EndTextureMode" of world.
+void load_world(const char *world_filename) {
+    FILE *file = fopen(world_filename, "r");
+    if (file == NULL) { error("failed to open world file"); }
+
+    char *buffer = malloc(world_w + 2);
+    if (!buffer) { error("failed to allocate world row"); }
+
+    int y = 0;
+    while (fgets(buffer, world_w + 2, file) != NULL) {
+        for (int x = 0; x < world_w; ++x) {
+            Color color = (buffer[x] == char_alive) ? ALIVE : DEAD;
+            DrawPixel(x, world_h - y - 1, color);
+        }
+        if (y++ >= world_h) { break; }
+    }
+
+    free(buffer);
 }
 
 void spawn_glider_R(int x, int y) {
@@ -29,12 +52,14 @@ void spawn_glider_R(int x, int y) {
     DrawPixel(x + 2, y + 2, ALIVE);
 }
 
-int main(void) {
-    const char *frag_shader_path = "src/shader.frag";
+int main(int argc, char **argv) {
+    const char *world_filename = NULL;
+    if (argc > 1) { world_filename = argv[1]; }
 
     InitWindow(screen_w, screen_h, "Conway's: Game of Life (GLSL)");
     SetTargetFPS(target_fps);
 
+    const char *frag_shader_path = "src/shader.frag";
     Shader shader = LoadShader(0, frag_shader_path);
     if (shader.id <= 0) error("failed to load shader");
 
@@ -51,12 +76,10 @@ int main(void) {
 
     // Initialize worlds.
     BeginTextureMode(world1);
-        spawn_glider_R(10, 20);
-        spawn_glider_R(30, 40);
-        spawn_glider_R(60, 50);
-        spawn_glider_R(90, 20);
-        spawn_glider_R(120, 60);
-        spawn_glider_R(150, 20);
+        DrawRectangle(0, 0, world_w, world_h, DEAD);
+        if (world_filename != NULL) {
+            load_world(world_filename);
+        }
     EndTextureMode();
     BeginTextureMode(world2);
         DrawRectangle(0, 0, world_w, world_h, DEAD);
